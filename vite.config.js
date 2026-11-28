@@ -11,6 +11,13 @@ export default defineConfig({
       devOptions: {
         enabled: true
       },
+      workbox: {
+        // Drop precaches from previous builds and take control right away, so a
+        // new deploy is served instead of an older cached bundle
+        cleanupOutdatedCaches: true,
+        skipWaiting: true,
+        clientsClaim: true
+      },
       includeAssets: ['apple-touch-icon.png'],
       manifest: {
         name: 'Brand Inventory Manager',
