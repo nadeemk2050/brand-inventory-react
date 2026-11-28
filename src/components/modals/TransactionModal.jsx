@@ -51,13 +51,21 @@ export default function TransactionModal({ isOpen, onClose, type, onAddNewProduc
             return showMessageBox("Input Error", "Please ensure all items have a valid product and quantity > 0.");
         }
 
+        // Rows may reference the same product; stock must be checked against the combined quantity
+        const requestedPerProduct = new Map();
+        items.forEach(item => {
+            const qty = Number(item.quantity) || 0;
+            requestedPerProduct.set(item.productId, (requestedPerProduct.get(item.productId) || 0) + qty);
+        });
+
         if (!isPurchase) {
             // Check stock availability
             const insufficient = [];
-            items.forEach(item => {
-                const product = products.find(p => p.id === item.productId);
-                if (!product || product.stock < item.quantity) {
-                    insufficient.push(`${product?.name || 'Unknown'} (Stock: ${product?.stock}, Req: ${item.quantity})`);
+            requestedPerProduct.forEach((requiredQty, productId) => {
+                const product = products.find(p => p.id === productId);
+                const available = Number(product?.stock) || 0;
+                if (!product || available < requiredQty) {
+                    insufficient.push(`${product?.name || 'Unknown'} (Stock: ${available}, Req: ${requiredQty})`);
                 }
             });
             if (insufficient.length > 0) {
@@ -69,11 +77,11 @@ export default function TransactionModal({ isOpen, onClose, type, onAddNewProduc
 
         try {
             await runTransaction(db, async (transaction) => {
-                // 1. Perform ALL Reads first
+                // 1. Perform ALL Reads first (one read per product, with combined quantity)
                 const productReads = [];
-                for (const item of items) {
-                    const productRef = doc(db, `artifacts/${appId}/users/${targetScope}/products`, item.productId);
-                    productReads.push({ ref: productRef, item });
+                for (const [productId, quantity] of requestedPerProduct) {
+                    const productRef = doc(db, `artifacts/${appId}/users/${targetScope}/products`, productId);
+                    productReads.push({ ref: productRef, productId, quantity });
                 }
 
                 const productDocs = await Promise.all(productReads.map(p => transaction.get(p.ref)));
@@ -81,17 +89,17 @@ export default function TransactionModal({ isOpen, onClose, type, onAddNewProduc
                 // 2. Perform ALL Writes
                 productDocs.forEach((docSnap, index) => {
                     if (!docSnap.exists()) {
-                        throw new Error(`Product ${productReads[index].item.productId} not found.`);
+                        throw new Error(`Product ${productReads[index].productId} not found.`);
                     }
 
-                    const currentStock = docSnap.data().stock || 0;
-                    const item = productReads[index].item;
+                    const currentStock = Number(docSnap.data().stock) || 0;
+                    const { productId, quantity } = productReads[index];
                     const newStock = isPurchase
-                        ? currentStock + Number(item.quantity)
-                        : currentStock - Number(item.quantity);
+                        ? currentStock + quantity
+                        : currentStock - quantity;
 
                     if (newStock < 0) {
-                        throw new Error(`Stock would become negative for product ${item.productId}`);
+                        throw new Error(`Stock would become negative for product ${productId}`);
                     }
 
                     transaction.update(productReads[index].ref, { stock: newStock });
@@ -103,12 +111,16 @@ export default function TransactionModal({ isOpen, onClose, type, onAddNewProduc
                     : (currentUser.displayName || currentUser.email);
 
                 // Create invoice
+                const nowIso = new Date().toISOString();
                 const invoiceData = {
                     date,
                     [isPurchase ? 'refNo' : 'buyerName']: refOrBuyer,
                     narration,
                     items: items.map(({ productId, quantity }) => ({ productId, quantity: Number(quantity) })),
-                    timestamp: new Date().toISOString(),
+                    timestamp: nowIso,
+                    // createdAt is never overwritten by edits, so the log can show when the
+                    // record was added separately from its voucher date
+                    createdAt: nowIso,
                     // Audit fields
                     createdBy: auditUserName,
                     lastEditedBy: auditUserName,

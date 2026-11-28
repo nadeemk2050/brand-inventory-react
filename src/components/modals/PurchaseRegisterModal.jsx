@@ -119,12 +119,18 @@ export default function PurchaseRegisterModal({ isOpen, onClose, onEditInvoice, 
                     await runTransaction(db, async (transaction) => {
                         const invoiceRef = doc(db, `artifacts/${appId}/users/${targetScope}/purchaseInvoices`, invoice.id);
 
-                        // 1. Prepare Reads
-                        const productReads = [];
+                        // 1. Combine rows per product so duplicate lines do not overwrite each other
+                        const quantitiesByProduct = new Map();
                         for (const item of invoice.items) {
                             if (!item.productId) continue;
-                            const productRef = doc(db, `artifacts/${appId}/users/${targetScope}/products`, item.productId);
-                            productReads.push({ ref: productRef, item });
+                            const qty = Number(item.quantity) || 0;
+                            quantitiesByProduct.set(item.productId, (quantitiesByProduct.get(item.productId) || 0) + qty);
+                        }
+
+                        const productReads = [];
+                        for (const [productId, quantity] of quantitiesByProduct) {
+                            const productRef = doc(db, `artifacts/${appId}/users/${targetScope}/products`, productId);
+                            productReads.push({ ref: productRef, quantity });
                         }
 
                         // 2. Perform Reads
@@ -133,9 +139,8 @@ export default function PurchaseRegisterModal({ isOpen, onClose, onEditInvoice, 
                         // 3. Perform Writes (Stock Updates)
                         productDocs.forEach((docSnap, index) => {
                             if (docSnap.exists()) {
-                                const item = productReads[index].item;
-                                const newStock = (docSnap.data().stock || 0) - (Number(item.quantity) || 0);
-                                transaction.update(productReads[index].ref, { stock: newStock });
+                                const currentStock = Number(docSnap.data().stock) || 0;
+                                transaction.update(productReads[index].ref, { stock: currentStock - productReads[index].quantity });
                             }
                         });
 

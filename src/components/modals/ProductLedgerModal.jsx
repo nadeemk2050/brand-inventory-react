@@ -81,11 +81,18 @@ export default function ProductLedgerModal({ isOpen, onClose, initialProductId, 
         return { totalPurchased, totalSold, purchaseCount, saleCount };
     }, [ledgerEntries]);
 
+    // Running balance is derived from the entries, never accumulated while rendering
+    const ledgerWithBalance = useMemo(() => {
+        let running = 0;
+        return ledgerEntries.map(entry => {
+            running += entry.balanceChange;
+            return { ...entry, runningBalance: running };
+        });
+    }, [ledgerEntries]);
+
     if (!isOpen) return null;
 
     const product = products.find(p => p.id === selectedProductId);
-
-    let runningBalance = 0;
 
     function handleDownloadPDF() {
         if (!product || ledgerEntries.length === 0) return showMessageBox("No Data", "No ledger data to download.");
@@ -199,8 +206,7 @@ export default function ProductLedgerModal({ isOpen, onClose, initialProductId, 
                             {ledgerEntries.length === 0 ? (
                                 <tr><td colSpan="8" style={{ textAlign: 'center', padding: '20px' }}>No transactions found.</td></tr>
                             ) : (
-                                ledgerEntries.map((entry, idx) => {
-                                    runningBalance += entry.balanceChange;
+                                ledgerWithBalance.map((entry, idx) => {
                                     return (
                                         <tr key={idx}
                                             onClick={() => onViewTransaction && onViewTransaction(entry.originalRef, entry.type)}
@@ -214,7 +220,7 @@ export default function ProductLedgerModal({ isOpen, onClose, initialProductId, 
                                             <td style={{ padding: '10px' }}>{entry.refNo}</td>
                                             <td style={{ padding: '10px' }}>{entry.party}</td>
                                             <td style={{ padding: '10px' }}>{entry.narration}</td>
-                                            <td style={{ padding: '10px', textAlign: 'right', fontWeight: 'bold' }}>{runningBalance}</td>
+                                            <td style={{ padding: '10px', textAlign: 'right', fontWeight: 'bold' }}>{entry.runningBalance}</td>
                                         </tr>
                                     );
                                 })

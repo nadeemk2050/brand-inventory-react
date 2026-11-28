@@ -126,15 +126,30 @@ export default function EditPurchaseModal({ isOpen, onClose, invoiceToEdit, onAd
             setLoading(true);
             try {
                 await runTransaction(db, async (transaction) => {
-                    // Reverse stock (subtract quantities)
-                    for (const item of invoiceToEdit.items) {
-                        const productRef = doc(db, `artifacts/${appId}/users/${targetScope}/products`, item.productId);
-                        const productDoc = await transaction.get(productRef);
-                        if (productDoc.exists()) {
-                            const currentStock = productDoc.data().stock;
-                            transaction.update(productRef, { stock: currentStock - item.quantity });
-                        }
+                    // Combine rows that reference the same product so the reversal
+                    // is applied once per product instead of once per row
+                    const quantitiesToReverse = new Map();
+                    invoiceToEdit.items.forEach(item => {
+                        const qty = Number(item.quantity) || 0;
+                        quantitiesToReverse.set(item.productId, (quantitiesToReverse.get(item.productId) || 0) + qty);
+                    });
+
+                    const productReads = [];
+                    for (const [productId, quantity] of quantitiesToReverse) {
+                        productReads.push({
+                            ref: doc(db, `artifacts/${appId}/users/${targetScope}/products`, productId),
+                            quantity
+                        });
                     }
+
+                    const productDocs = await Promise.all(productReads.map(p => transaction.get(p.ref)));
+
+                    productDocs.forEach((docSnap, index) => {
+                        if (docSnap.exists()) {
+                            const currentStock = Number(docSnap.data().stock) || 0;
+                            transaction.update(productReads[index].ref, { stock: currentStock - productReads[index].quantity });
+                        }
+                    });
                     const invoiceRef = doc(db, `artifacts/${appId}/users/${targetScope}/purchaseInvoices`, invoiceToEdit.id);
                     transaction.delete(invoiceRef);
                 });

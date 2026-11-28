@@ -7,6 +7,41 @@ import { db } from "../../firebase";
 import { FaHistory, FaSearch, FaTimes, FaSortAmountDown, FaSortAmountUp } from "react-icons/fa";
 import * as XLSX from "xlsx";
 
+function formatVoucherDate(value) {
+    if (!value) return "-";
+    if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        // Plain date strings are parsed as UTC by Date, which can shift the day
+        const [year, month, day] = value.split("-").map(Number);
+        return new Date(year, month - 1, day).toLocaleDateString();
+    }
+    const parsed = new Date(value);
+    return isNaN(parsed.getTime()) ? String(value) : parsed.toLocaleDateString();
+}
+
+function formatAddedAt(log) {
+    const raw = log.createdAt || log.timestamp;
+    if (!raw) return { date: "-", time: "" };
+    const parsed = new Date(raw);
+    if (isNaN(parsed.getTime())) return { date: String(raw), time: "" };
+    return { date: parsed.toLocaleDateString(), time: parsed.toLocaleTimeString() };
+}
+
+const TYPE_STYLES = {
+    Purchase: { backgroundColor: '#e3f2fd', color: '#1976d2' },
+    Sale: { backgroundColor: '#e8f5e9', color: '#2e7d32' },
+    'Stock Adjustment': { backgroundColor: '#f3e5f5', color: '#6a1b9a' }
+};
+
+function typeStyle(type) {
+    return TYPE_STYLES[type] || { backgroundColor: '#eceff1', color: '#455a64' };
+}
+
+function formatQuantity(log) {
+    const qty = Number(log.totalQty) || 0;
+    if (log.type === 'Stock Adjustment') return qty > 0 ? `+${qty}` : `${qty}`;
+    return qty;
+}
+
 export default function LogHistoryModal({ isOpen, onClose }) {
     const { currentUser } = useAuth();
     const { appId, dataScopeId, ownerId } = useData();
@@ -28,12 +63,14 @@ export default function LogHistoryModal({ isOpen, onClose }) {
 
         const qPurchase = query(collection(db, `artifacts/${appId}/users/${targetScope}/purchaseInvoices`));
         const qSales = query(collection(db, `artifacts/${appId}/users/${targetScope}/salesVouchers`));
+        const qAdjustments = query(collection(db, `artifacts/${appId}/users/${targetScope}/activityLogs`));
 
         let purchaseLogs = [];
         let salesLogs = [];
+        let adjustmentLogs = [];
 
         function mergeAndSet() {
-            const all = [...purchaseLogs, ...salesLogs];
+            const all = [...purchaseLogs, ...salesLogs, ...adjustmentLogs];
             all.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
             setLogs(all);
             setLoading(false);
@@ -74,9 +111,28 @@ export default function LogHistoryModal({ isOpen, onClose }) {
             setLoading(false);
         });
 
+        const unsubAdjustments = onSnapshot(qAdjustments, (snapshot) => {
+            adjustmentLogs = snapshot.docs.map(doc => {
+                const data = doc.data();
+                return {
+                    id: doc.id,
+                    ...data,
+                    type: 'Stock Adjustment',
+                    partyName: data.productName || "N/A",
+                    refNo: "-",
+                    totalQty: Number(data.difference) || 0
+                };
+            });
+            mergeAndSet();
+        }, (err) => {
+            console.error("Log history adjustment listener error:", err);
+            setLoading(false);
+        });
+
         return () => {
             unsubPurchase();
             unsubSales();
+            unsubAdjustments();
         };
     }, [isOpen, currentUser, appId, targetScope]);
 
@@ -88,7 +144,8 @@ export default function LogHistoryModal({ isOpen, onClose }) {
             (log.refNo && log.refNo.toLowerCase().includes(lower)) ||
             (log.id && log.id.toLowerCase().includes(lower)) ||
             (log.createdBy && log.createdBy.toLowerCase().includes(lower)) ||
-            (log.lastEditedBy && log.lastEditedBy.toLowerCase().includes(lower))
+            (log.lastEditedBy && log.lastEditedBy.toLowerCase().includes(lower)) ||
+            (log.narration && log.narration.toLowerCase().includes(lower))
         );
 
         // Apply Sorting
@@ -104,16 +161,19 @@ export default function LogHistoryModal({ isOpen, onClose }) {
     if (!isOpen) return null;
 
     function handleExportExcel() {
-        const dataForExport = filteredLogs.map(log => ({
-            Date: new Date(log.date).toLocaleDateString(),
-            Time: new Date(log.timestamp).toLocaleTimeString(),
-            "Voucher Type": log.type,
-            "Customer/Supplier": log.partyName,
-            "Ref No.": log.refNo || "-",
-            "Qty": log.totalQty,
-            "Status": log.status || (log.editCount > 0 ? "Edited" : "Created"),
-            "By Whom": log.editCount > 0 ? (log.lastEditedBy || "Unknown") : (log.createdBy || "Unknown")
-        }));
+        const dataForExport = filteredLogs.map(log => {
+            const addedRaw = log.createdAt || log.timestamp;
+            return {
+                "Date Added": addedRaw ? new Date(addedRaw).toLocaleString() : "-",
+                "Voucher Date": formatVoucherDate(log.date),
+                "Voucher Type": log.type,
+                "Customer/Supplier": log.partyName,
+                "Ref No.": log.refNo || "-",
+                "Qty": formatQuantity(log),
+                "Status": log.status || (log.editCount > 0 ? "Edited" : "Created"),
+                "By Whom": log.editCount > 0 ? (log.lastEditedBy || "Unknown") : (log.createdBy || "Unknown")
+            };
+        });
 
         const ws = XLSX.utils.json_to_sheet(dataForExport);
         const wb = XLSX.utils.book_new();
@@ -197,9 +257,10 @@ export default function LogHistoryModal({ isOpen, onClose }) {
                     <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '900px' }}>
                         <thead style={{ position: 'sticky', top: 0, backgroundColor: '#f8f9fa', zIndex: 1 }}>
                             <tr style={{ color: '#555', fontSize: '0.85em', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                                <th style={{ padding: '15px', textAlign: 'left', borderBottom: '2px solid #eee' }}>Date / Time</th>
+                                <th style={{ padding: '15px', textAlign: 'left', borderBottom: '2px solid #eee' }}>Date Added</th>
+                                <th style={{ padding: '15px', textAlign: 'left', borderBottom: '2px solid #eee' }}>Voucher Date</th>
                                 <th style={{ padding: '15px', textAlign: 'left', borderBottom: '2px solid #eee' }}>Voucher Type</th>
-                                <th style={{ padding: '15px', textAlign: 'left', borderBottom: '2px solid #eee' }}>Customer / Supplier Name</th>
+                                <th style={{ padding: '15px', textAlign: 'left', borderBottom: '2px solid #eee' }}>Customer / Supplier / Product</th>
                                 <th style={{ padding: '15px', textAlign: 'left', borderBottom: '2px solid #eee' }}>Ref No.</th>
                                 <th style={{ padding: '15px', textAlign: 'right', borderBottom: '2px solid #eee' }}>Qtty</th>
                                 <th style={{ padding: '15px', textAlign: 'center', borderBottom: '2px solid #eee' }}>Status</th>
@@ -209,40 +270,44 @@ export default function LogHistoryModal({ isOpen, onClose }) {
                         <tbody>
                             {loading ? (
                                 <tr>
-                                    <td colSpan="7" style={{ textAlign: 'center', padding: '30px', color: '#888' }}>Loading history...</td>
+                                    <td colSpan="8" style={{ textAlign: 'center', padding: '30px', color: '#888' }}>Loading history...</td>
                                 </tr>
                             ) : filteredLogs.length === 0 ? (
                                 <tr>
-                                    <td colSpan="7" style={{ textAlign: 'center', padding: '30px', color: '#888' }}>No logs found.</td>
+                                    <td colSpan="8" style={{ textAlign: 'center', padding: '30px', color: '#888' }}>No logs found.</td>
                                 </tr>
                             ) : (
-                                filteredLogs.map(log => (
+                                filteredLogs.map(log => {
+                                    const added = formatAddedAt(log);
+                                    const isAdjustment = log.type === 'Stock Adjustment';
+                                    return (
                                     <tr key={log.id} style={{ borderBottom: '1px solid #eee', fontSize: '0.9em' }}>
-                                        <td style={{ padding: '12px 15px' }}>
-                                            <div style={{ fontWeight: 'bold' }}>{new Date(log.date).toLocaleDateString()}</div>
-                                            <div style={{ fontSize: '0.85em', color: '#888' }}>{new Date(log.timestamp).toLocaleTimeString()}</div>
+                                        <td style={{ padding: '12px 15px', whiteSpace: 'nowrap' }}>
+                                            <div style={{ fontWeight: 'bold' }}>{added.date}</div>
+                                            <div style={{ fontSize: '0.85em', color: '#888' }}>{added.time}</div>
                                         </td>
+                                        <td style={{ padding: '12px 15px', whiteSpace: 'nowrap' }}>{formatVoucherDate(log.date)}</td>
                                         <td style={{ padding: '12px 15px' }}>
                                             <span style={{
                                                 padding: '4px 8px',
                                                 borderRadius: '4px',
-                                                backgroundColor: log.type === 'Purchase' ? '#e3f2fd' : '#e8f5e9',
-                                                color: log.type === 'Purchase' ? '#1976d2' : '#2e7d32',
+                                                ...typeStyle(log.type),
                                                 fontWeight: 'bold',
-                                                fontSize: '0.85em'
+                                                fontSize: '0.85em',
+                                                whiteSpace: 'nowrap'
                                             }}>
                                                 {log.type}
                                             </span>
                                         </td>
                                         <td style={{ padding: '12px 15px', fontWeight: '500' }}>{log.partyName}</td>
                                         <td style={{ padding: '12px 15px', color: '#555' }}>{log.refNo || "-"}</td>
-                                        <td style={{ padding: '12px 15px', textAlign: 'right', fontWeight: 'bold' }}>{log.totalQty}</td>
+                                        <td style={{ padding: '12px 15px', textAlign: 'right', fontWeight: 'bold' }}>{formatQuantity(log)}</td>
                                         <td style={{ padding: '12px 15px', textAlign: 'center' }}>
                                             <span style={{
                                                 padding: '4px 10px',
                                                 borderRadius: '20px',
-                                                backgroundColor: (log.editCount > 0) ? '#fff3e0' : '#f0f4c3',
-                                                color: (log.editCount > 0) ? '#e65100' : '#33691e',
+                                                backgroundColor: isAdjustment ? '#f3e5f5' : ((log.editCount > 0) ? '#fff3e0' : '#f0f4c3'),
+                                                color: isAdjustment ? '#6a1b9a' : ((log.editCount > 0) ? '#e65100' : '#33691e'),
                                                 fontSize: '0.8em',
                                                 fontWeight: 'bold',
                                                 whiteSpace: 'nowrap'
@@ -254,7 +319,8 @@ export default function LogHistoryModal({ isOpen, onClose }) {
                                             {(log.editCount > 0 ? (log.lastEditedBy || "Unknown") : (log.createdBy || "Unknown"))}
                                         </td>
                                     </tr>
-                                ))
+                                    );
+                                })
                             )}
                         </tbody>
                     </table>

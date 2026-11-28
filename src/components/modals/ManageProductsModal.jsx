@@ -4,6 +4,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useMessageBox } from "../../context/MessageBoxContext";
 import { doc, setDoc, addDoc, collection, updateDoc, deleteDoc, getDoc } from "firebase/firestore";
 import { db } from "../../firebase";
+import StockReconcileModal from "./StockReconcileModal";
 
 export default function ManageProductsModal({ isOpen, onClose, isOverlay = false, autoCloseOnAdd = false }) {
     const { products, appId, dataScopeId, ownerId, purchaseInvoices, salesVouchers } = useData();
@@ -13,6 +14,7 @@ export default function ManageProductsModal({ isOpen, onClose, isOverlay = false
     const [newProductName, setNewProductName] = useState("");
     const [newProductId, setNewProductId] = useState("");
     const [searchTerm, setSearchTerm] = useState("");
+    const [isReconcileOpen, setIsReconcileOpen] = useState(false);
 
     const targetScope = dataScopeId || ownerId || currentUser?.uid;
 
@@ -132,7 +134,16 @@ export default function ManageProductsModal({ isOpen, onClose, isOverlay = false
                 {!isOverlay && (
                     <>
                         <hr />
-                        <h3>Existing Products ({filteredProducts.length})</h3>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                            <h3 style={{ margin: 0 }}>Existing Products ({filteredProducts.length})</h3>
+                            <button
+                                className="btn btn-sm btn-secondary"
+                                onClick={() => setIsReconcileOpen(true)}
+                                title="Compare saved stock with the ledger and repair any drift"
+                            >
+                                Recalculate Stock
+                            </button>
+                        </div>
                         <div className="form-group">
                             <input
                                 type="text"
@@ -178,6 +189,12 @@ export default function ManageProductsModal({ isOpen, onClose, isOverlay = false
                     </>
                 )}
             </div>
+
+            {isReconcileOpen && (
+                <div onClick={e => e.stopPropagation()}>
+                    <StockReconcileModal isOpen={true} onClose={() => setIsReconcileOpen(false)} />
+                </div>
+            )}
         </div>
     );
 }
