@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { FaChevronDown, FaSearch, FaHistory, FaPlus } from "react-icons/fa";
 
-export default function SearchableSelect({ options, value, onChange, placeholder = "Select Item", storageKey, onAddNew, addNewLabel = "New (Ctrl+C)" }) {
+export default function SearchableSelect({ options, value, onChange, placeholder = "Select Item", storageKey, onAddNew, addNewLabel = "New (Ctrl+C)", compact = false }) {
     const [isOpen, setIsOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState("");
     const [recentIds, setRecentIds] = useState([]);
@@ -301,7 +301,7 @@ export default function SearchableSelect({ options, value, onChange, placeholder
                 className="searchable-select-trigger"
                 onClick={() => setIsOpen(true)}
                 style={{
-                    padding: '10px 12px',
+                    padding: compact ? '6px 10px' : '10px 12px',
                     border: '1px solid #d1d5db',
                     borderRadius: '6px',
                     backgroundColor: '#fff',
@@ -309,16 +309,17 @@ export default function SearchableSelect({ options, value, onChange, placeholder
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    minHeight: '42px',
+                    minHeight: compact ? '34px' : '42px',
+                    fontSize: compact ? '0.9em' : undefined,
                     boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
                     transition: 'border-color 0.2s',
                     color: selectedItem ? '#111' : '#6b7280'
                 }}
             >
-                <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '90%' }}>
+                <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', flex: 1, minWidth: 0, paddingRight: '6px' }}>
                     {selectedItem ? selectedItem.name : placeholder}
                 </span>
-                <FaChevronDown size={12} color="#6b7280" />
+                <FaChevronDown size={12} color="#6b7280" style={{ flexShrink: 0 }} />
             </div>
 
             {/* Render Portal when Open */}

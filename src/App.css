@@ -1124,3 +1124,572 @@ textarea {
         justify-content: center !important;
     }
 }
+
+/* --- Transaction modal (Purchase / Sales voucher) -------------------------
+   These live at the end of the file and use higher specificity than the
+   mobile input rules, which otherwise force width:100% and min-height:44px
+   on every input and break the compact item row. */
+.modal-content .txn-top-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-right: 28px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #eee;
+}
+
+.modal-content .txn-top-bar-meta {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.modal-content .txn-item-list {
+    overflow-y: auto;
+    flex: 1;
+    min-height: 0;
+}
+
+.modal-content .txn-item-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    margin-bottom: 6px;
+    background-color: #fafafa;
+    border: 1px solid #eee;
+    border-radius: 8px;
+}
+
+.modal-content .txn-item-product {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.modal-content .txn-item-stock {
+    font-size: 0.72rem;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+/* Fixed width for 5 digits, regardless of the mobile 100% rule */
+.modal-content input[type="number"].txn-qty-input {
+    width: 62px !important;
+    min-width: 62px !important;
+    max-width: 62px !important;
+    flex: 0 0 62px;
+    height: 38px;
+    min-height: 38px !important;
+    padding: 4px 6px !important;
+    font-size: 1rem !important;
+    font-weight: 600;
+    text-align: center;
+    box-sizing: border-box;
+}
+
+.modal-content input[type="number"].txn-qty-input::-webkit-outer-spin-button,
+.modal-content input[type="number"].txn-qty-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.modal-content .txn-remove-btn {
+    flex-shrink: 0;
+    border: none;
+    background: transparent;
+    color: #dc3545;
+    cursor: pointer;
+    padding: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    min-height: 0 !important;
+}
+
+.modal-content .txn-remove-btn:hover {
+    background-color: #fee2e2;
+}
+
+.modal-content .btn.txn-add-item-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 12px !important;
+    min-height: 34px !important;
+    font-size: 0.85rem !important;
+    border-radius: 6px;
+    box-shadow: none;
+}
+
+.modal-content .txn-bottom-bar {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid #eee;
+}
+
+.modal-content textarea.txn-narration {
+    flex: 1;
+    min-width: 0;
+    width: auto !important;
+    resize: vertical;
+    min-height: 40px !important;
+    max-height: 90px;
+    padding: 8px 10px !important;
+    font-size: 0.9rem !important;
+    font-family: inherit;
+    border-radius: 6px;
+}
+
+.modal-content .btn.txn-save-btn {
+    width: 46px;
+    min-width: 46px;
+    height: 40px;
+    min-height: 40px !important;
+    padding: 0 !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.modal-content .txn-top-bar-meta input[type="text"],
+.modal-content .txn-top-bar-meta input[type="date"] {
+    width: auto !important;
+    height: 36px;
+    min-height: 36px !important;
+    padding: 4px 8px !important;
+    font-size: 0.85rem !important;
+    border-radius: 6px;
+    box-sizing: border-box;
+}
+
+.modal-content .txn-top-bar-meta input[type="text"] {
+    width: 130px !important;
+}
+
+/* Keep 16px on phones so iOS does not zoom when a field is focused */
+@media (max-width: 768px) {
+    .modal-content .txn-top-bar-meta input[type="text"],
+    .modal-content .txn-top-bar-meta input[type="date"] {
+        font-size: 16px !important;
+        height: 40px;
+        min-height: 40px !important;
+    }
+
+    .modal-content textarea.txn-narration {
+        font-size: 16px !important;
+    }
+}
+
+/* Items header row (shared by purchase and sale) */
+.modal-content .txn-items-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 10px 0 6px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #555;
+}
+
+.modal-content .txn-items-head .txn-items-count {
+    color: #888;
+    font-weight: 400;
+}
+
+.modal-content .txn-items-head .txn-total-qty {
+    font-size: 0.85rem;
+    font-weight: 500;
+}
+
+/* Sales voucher: light green skin */
+.modal-content.txn-theme-sales {
+    background-color: #f4fcf7;
+    border: 1px solid #d8efe0;
+    box-shadow: 0 10px 28px rgba(16, 100, 60, 0.12);
+}
+
+.modal-content.txn-theme-sales::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 5px;
+    background: linear-gradient(90deg, #34d399, #10b981);
+    border-radius: 12px 12px 0 0;
+}
+
+.modal-content.txn-theme-sales h2 {
+    color: #1b7a43;
+}
+
+.modal-content.txn-theme-sales .txn-top-bar,
+.modal-content.txn-theme-sales .txn-bottom-bar {
+    border-color: #d8efe0;
+}
+
+.modal-content.txn-theme-sales .txn-items-head {
+    color: #1b7a43;
+}
+
+.modal-content.txn-theme-sales .txn-items-head .txn-items-count {
+    color: #5c9b78;
+}
+
+.modal-content.txn-theme-sales .txn-item-row {
+    background-color: #ffffff;
+    border-color: #ddf0e5;
+    box-shadow: 0 1px 2px rgba(16, 100, 60, 0.05);
+}
+
+.modal-content.txn-theme-sales .btn.txn-add-item-btn {
+    background-color: #e8f8ee;
+    color: #16794a;
+    border: 1px solid #c7ebd7;
+}
+
+.modal-content.txn-theme-sales .btn.txn-add-item-btn:hover {
+    background-color: #d9f3e3;
+}
+
+.modal-content.txn-theme-sales textarea.txn-narration {
+    background-color: #ffffff;
+    border-color: #d8efe0;
+}
+
+.modal-content.txn-theme-sales .txn-top-bar-meta input[type="text"],
+.modal-content.txn-theme-sales .txn-top-bar-meta input[type="date"] {
+    background-color: #ffffff;
+    border-color: #d8efe0;
+}
+
+@media (max-width: 768px) {
+    .modal-content.txn-theme-sales::before {
+        border-radius: 0;
+    }
+}
+
+/* --- Document view/edit modals (purchase invoice / sales voucher) --- */
+.modal-content .doc-badge {
+    display: inline-block;
+    margin-left: 10px;
+    padding: 3px 9px;
+    border-radius: 20px;
+    font-size: 0.58em;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    vertical-align: middle;
+    background-color: #eef2f7;
+    color: #5a6b7b;
+}
+
+.modal-content.txn-theme-sales .doc-badge {
+    background-color: #e2f5ea;
+    color: #16794a;
+}
+
+.modal-content .doc-meta-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    background-color: #f4f6f8;
+    border: 1px solid #e6e9ee;
+    font-size: 0.85rem;
+    color: #444;
+    white-space: nowrap;
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.modal-content .doc-meta-item svg {
+    flex-shrink: 0;
+    opacity: 0.7;
+}
+
+.modal-content.txn-theme-sales .doc-meta-item {
+    background-color: #ffffff;
+    border-color: #d8efe0;
+    color: #1b5e3f;
+}
+
+.modal-content .doc-item-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
+    color: #33383d;
+    font-size: 0.95rem;
+}
+
+.modal-content .doc-qty-badge {
+    flex-shrink: 0;
+    padding: 5px 12px;
+    border-radius: 20px;
+    background-color: #eef2f7;
+    color: #3d4d5c;
+    font-weight: 700;
+    font-size: 0.85rem;
+    white-space: nowrap;
+}
+
+.modal-content.txn-theme-sales .doc-qty-badge {
+    background-color: #e2f5ea;
+    color: #16794a;
+}
+
+.modal-content .doc-narration {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 8px 12px;
+    border-radius: 6px;
+    background-color: #f8f9fa;
+    border: 1px dashed #dfe3e8;
+    font-size: 0.9rem;
+    color: #33383d;
+    min-height: 42px;
+}
+
+.modal-content.txn-theme-sales .doc-narration {
+    background-color: #ffffff;
+    border-color: #d8efe0;
+}
+
+.modal-content .doc-narration-label {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: #8a949e;
+}
+
+/* --- Sales register --- */
+.modal-content.sales-register {
+    background-color: #f6fbf8;
+}
+
+.modal-content .sr-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+    padding-right: 40px;
+}
+
+.modal-content .sr-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: #1b7a43;
+}
+
+.modal-content .sr-title svg {
+    color: #10b981;
+}
+
+.modal-content .sr-date-scope {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #4d7a63;
+    background-color: #eaf7ef;
+    border-radius: 20px;
+    padding: 4px 10px;
+    white-space: nowrap;
+}
+
+.modal-content .sr-total-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 14px;
+    border-radius: 20px;
+    background-color: #e2f5ea;
+    color: #16794a;
+    font-weight: 700;
+    font-size: 0.95rem;
+    white-space: nowrap;
+}
+
+.modal-content .sr-table-wrap {
+    overflow: auto;
+    flex: 1;
+    width: 100%;
+    background-color: #ffffff;
+    border: 1px solid #e2efe7;
+    border-radius: 10px;
+}
+
+.modal-content .sr-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.modal-content .sr-thead {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background-color: #eaf6ef;
+}
+
+.modal-content .sr-th {
+    padding: 12px 15px;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: #3f6b53;
+    font-weight: 700;
+    border-bottom: 1px solid #d6ecdf;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.modal-content .sr-th-sort {
+    cursor: pointer;
+    user-select: none;
+}
+
+.modal-content .sr-th-sort:hover {
+    background-color: #e0f2e8;
+}
+
+.modal-content .sr-th-right {
+    text-align: right;
+}
+
+.modal-content .sr-th-center {
+    text-align: center;
+}
+
+.modal-content .sr-row {
+    cursor: pointer;
+    border-bottom: 1px solid #eef4f0;
+    transition: background-color 0.12s ease;
+}
+
+.modal-content .sr-row:hover {
+    background-color: #f2faf5;
+}
+
+.modal-content .sr-row-detailed {
+    background-color: #f7fcf9;
+    border-bottom: none;
+    font-weight: 600;
+}
+
+.modal-content .sr-td {
+    padding: 12px 15px;
+    font-size: 0.92rem;
+    color: #33383d;
+    vertical-align: middle;
+}
+
+.modal-content .sr-td-date {
+    white-space: nowrap;
+    font-weight: 600;
+    color: #2f4a3c;
+}
+
+.modal-content .sr-td-qty {
+    text-align: right;
+    font-weight: 700;
+    color: #16794a;
+}
+
+.modal-content .sr-td-actions {
+    width: 108px;
+}
+
+.modal-content .sr-actions {
+    display: flex;
+    gap: 6px;
+    justify-content: center;
+}
+
+.modal-content .sr-action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: 1px solid #e2efe7;
+    background-color: #ffffff;
+    color: #2e7d5b;
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.modal-content .sr-action-btn:hover {
+    background-color: #eaf7ef;
+    border-color: #c9e9d7;
+}
+
+.modal-content .sr-action-danger {
+    color: #c0392b;
+}
+
+.modal-content .sr-action-danger:hover {
+    background-color: #fdecea;
+    border-color: #f5c6c0;
+    color: #a93226;
+}
+
+.modal-content .sr-detail-row {
+    cursor: pointer;
+}
+
+.modal-content .sr-detail-cell {
+    padding: 0 20px 16px 20px;
+    background-color: #f7fcf9;
+}
+
+.modal-content .sr-detail-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.modal-content .sr-detail-item {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 6px 0;
+    border-bottom: 1px dashed #dcebe3;
+    font-size: 0.88rem;
+    color: #46564c;
+}
+
+.modal-content .sr-detail-item:last-child {
+    border-bottom: none;
+}
+
+.modal-content .sr-detail-name {
+    font-style: italic;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.modal-content .sr-detail-qty {
+    font-weight: 600;
+    color: #16794a;
+    white-space: nowrap;
+}

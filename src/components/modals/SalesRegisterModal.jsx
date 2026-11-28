@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect } from "react";
 import { useData } from "../../context/DataContext";
 import { useAuth } from "../../context/AuthContext";
 import { useMessageBox } from "../../context/MessageBoxContext";
-import { FaEdit, FaTrash, FaSearch, FaArrowLeft, FaArrowRight, FaAngleDoubleLeft, FaAngleDoubleRight, FaCalendarAlt } from "react-icons/fa";
+import { FaEdit, FaTrash, FaSearch, FaArrowLeft, FaArrowRight, FaAngleDoubleLeft, FaAngleDoubleRight, FaCalendarAlt, FaFileInvoice } from "react-icons/fa";
 import { doc, runTransaction } from "firebase/firestore";
 import { db } from "../../firebase";
 import DateFilterModal from "./DateFilterModal";
@@ -162,7 +162,7 @@ export default function SalesRegisterModal({ isOpen, onClose, onEditVoucher, onV
 
     return (
         <div className="modal-overlay" onClick={onClose} style={{ alignItems: 'flex-start' }}>
-            <div className="modal-content" onClick={e => { e.stopPropagation(); setShowDateMenu(false); }} style={{
+            <div className="modal-content sales-register" onClick={e => { e.stopPropagation(); setShowDateMenu(false); }} style={{
                 width: '100vw',
                 height: '100vh',
                 maxWidth: 'none',
@@ -170,22 +170,21 @@ export default function SalesRegisterModal({ isOpen, onClose, onEditVoucher, onV
                 borderRadius: 0,
                 display: 'flex',
                 flexDirection: 'column',
-                margin: 0,
-                backgroundColor: '#fff'
+                margin: 0
             }}>
                 <button className="modal-close-btn" onClick={onClose}>&times;</button>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px', paddingRight: '40px' }}>
-                    <div style={{ display: 'flex', alignItems: 'baseline', gap: '15px' }}>
-                        <h2 style={{ margin: 0 }}>
-                            Sales Register
-                            {dateFilter.type !== 'all' && <span style={{ fontSize: '0.6em', color: '#666', marginLeft: '10px' }}>
-                                ({dateFilter.type === 'today' ? 'Today' : (dateFilter.type === 'single' ? dateFilter.value : `${dateFilter.value?.start} to ${dateFilter.value?.end}`)})
-                            </span>}
+                <div className="sr-header">
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                        <h2 className="sr-title">
+                            <FaFileInvoice size={20} /> Sales Register
                         </h2>
-                        <div style={{ fontSize: '1.1em', fontWeight: 'bold', color: '#007bff' }}>
-                            Total Qty: {totalQuantity}
-                        </div>
+                        {dateFilter.type !== 'all' && (
+                            <span className="sr-date-scope">
+                                {dateFilter.type === 'today' ? 'Today' : (dateFilter.type === 'single' ? dateFilter.value : `${dateFilter.value?.start} to ${dateFilter.value?.end}`)}
+                            </span>
+                        )}
+                        <span className="sr-total-pill">Total Qty: {totalQuantity}</span>
                     </div>
 
                     <div className="controls-row" style={{ display: 'flex', gap: '15px', alignItems: 'center' }}>
@@ -304,24 +303,18 @@ export default function SalesRegisterModal({ isOpen, onClose, onEditVoucher, onV
                     </div>
                 </div>
 
-                <div style={{ overflow: 'auto', flex: 1, width: '100%' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                        <thead style={{ position: 'sticky', top: 0, backgroundColor: '#f8f9fa', zIndex: 10 }}>
+                <div className="sr-table-wrap">
+                    <table className="sr-table">
+                        <thead className="sr-thead">
                             <tr>
-                                <th
-                                    style={{ padding: '10px', textAlign: 'left', borderBottom: '2px solid #ddd', cursor: 'pointer' }}
-                                    onClick={() => handleSort('date')}
-                                >
+                                <th className="sr-th sr-th-sort" onClick={() => handleSort('date')}>
                                     Date {sortConfig.key === 'date' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : ''}
                                 </th>
-                                <th
-                                    style={{ padding: '10px', textAlign: 'left', borderBottom: '2px solid #ddd', cursor: 'pointer' }}
-                                    onClick={() => handleSort('buyerName')}
-                                >
+                                <th className="sr-th sr-th-sort" onClick={() => handleSort('buyerName')}>
                                     Buyer Name {sortConfig.key === 'buyerName' ? (sortConfig.direction === 'asc' ? '▲' : '▼') : ''}
                                 </th>
-                                <th style={{ padding: '10px', textAlign: 'right', borderBottom: '2px solid #ddd' }}>Total Qty</th>
-                                <th style={{ padding: '10px', textAlign: 'center', borderBottom: '2px solid #ddd' }}>Actions</th>
+                                <th className="sr-th sr-th-right">Total Qty</th>
+                                <th className="sr-th sr-th-center">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -406,16 +399,16 @@ export default function SalesRegisterModal({ isOpen, onClose, onEditVoucher, onV
 function ViewRow({ v, isDetailedView, products, onViewVoucher, onEditVoucher, handleDelete, onClose, showMessageBox }) {
     return (
         <>
-            <tr style={{ borderBottom: isDetailedView ? 'none' : '1px solid #eee', cursor: 'pointer', backgroundColor: isDetailedView ? '#fdfdfd' : 'transparent' }} onClick={() => onViewVoucher(v)}>
-                <td style={{ padding: '12px 15px', fontWeight: isDetailedView ? 'bold' : 'normal' }}>{v.date}</td>
-                <td style={{ padding: '12px 15px', fontWeight: isDetailedView ? 'bold' : 'normal' }}>{v.buyerName}</td>
-                <td style={{ padding: '12px 15px', textAlign: 'right', fontWeight: isDetailedView ? 'bold' : 'normal' }}>
+            <tr className={`sr-row${isDetailedView ? ' sr-row-detailed' : ''}`} onClick={() => onViewVoucher(v)}>
+                <td className="sr-td sr-td-date">{v.date}</td>
+                <td className="sr-td sr-td-buyer">{v.buyerName}</td>
+                <td className="sr-td sr-td-qty">
                     {v.items ? v.items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0) : 0}
                 </td>
-                <td style={{ padding: '8px 15px', verticalAlign: 'middle' }}>
-                    <div style={{ display: 'flex', gap: '8px', justifyContent: 'center' }}>
+                <td className="sr-td sr-td-actions">
+                    <div className="sr-actions">
                         <button
-                            className="btn-icon"
+                            className="sr-action-btn"
                             onClick={(e) => {
                                 e.stopPropagation();
                                 showMessageBox(
@@ -432,31 +425,29 @@ function ViewRow({ v, isDetailedView, products, onViewVoucher, onEditVoucher, ha
                                 );
                             }}
                             title="Edit"
-                            style={{ color: '#007bff' }}
                         >
-                            <FaEdit size={16} />
+                            <FaEdit size={15} />
                         </button>
                         <button
-                            className="btn-icon"
+                            className="sr-action-btn sr-action-danger"
                             onClick={(e) => { e.stopPropagation(); handleDelete(v); }}
                             title="Remove"
-                            style={{ color: '#dc3545' }}
                         >
-                            <FaTrash size={16} />
+                            <FaTrash size={15} />
                         </button>
                     </div>
                 </td>
             </tr>
             {isDetailedView && v.items && v.items.length > 0 && (
-                <tr style={{ borderBottom: '1px solid #f1f3f5', backgroundColor: '#f9f9f9' }} onClick={() => onViewVoucher(v)}>
-                    <td colSpan="4" style={{ padding: '0 20px 20px 20px' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                <tr className="sr-detail-row" onClick={() => onViewVoucher(v)}>
+                    <td colSpan="4" className="sr-detail-cell">
+                        <div className="sr-detail-list">
                             {v.items.map((item, idx) => {
                                 const product = products.find(p => p.id === item.productId);
                                 return (
-                                    <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9em', color: '#555', borderBottom: '1px dashed #ddd', paddingBottom: '3px' }}>
-                                        <span style={{ fontStyle: 'italic' }}>{product ? product.name : "Unknown Product"}</span>
-                                        <span>{item.quantity} pcs</span>
+                                    <div key={idx} className="sr-detail-item">
+                                        <span className="sr-detail-name">{product ? product.name : "Unknown Product"}</span>
+                                        <span className="sr-detail-qty">{item.quantity} pcs</span>
                                     </div>
                                 );
                             })}

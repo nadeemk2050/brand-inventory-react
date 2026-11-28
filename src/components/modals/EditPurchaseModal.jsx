@@ -4,6 +4,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useMessageBox } from "../../context/MessageBoxContext";
 import { doc, runTransaction } from "firebase/firestore";
 import { db } from "../../firebase";
+import { FaCalendarAlt, FaTag, FaPlus, FaTimes, FaSave } from "react-icons/fa";
 import SearchableSelect from "../SearchableSelect";
 
 function ordinalSuffix(i) {
@@ -37,6 +38,8 @@ export default function EditPurchaseModal({ isOpen, onClose, invoiceToEdit, onAd
     }, [invoiceToEdit]);
 
     if (!isOpen || !invoiceToEdit) return null;
+
+    const totalQuantity = items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
 
     function handleAddItem() {
         setItems([...items, { productId: "", quantity: 1, key: Math.random() }]);
@@ -164,69 +167,144 @@ export default function EditPurchaseModal({ isOpen, onClose, invoiceToEdit, onAd
     }
 
     return (
-        <div className="modal-overlay" onClick={onClose} style={{ alignItems: 'flex-start' }}>
-            <div className="modal-content" onClick={e => e.stopPropagation()} style={{
-                width: '100vw',
-                height: '100vh',
-                maxWidth: 'none',
-                maxHeight: 'none',
-                borderRadius: 0,
-                display: 'flex',
-                flexDirection: 'column',
-                margin: 0
-            }}>
+        <div className="modal-overlay" onClick={onClose}>
+            <div
+                className="modal-content txn-theme-purchase"
+                onClick={e => e.stopPropagation()}
+                style={{
+                    width: '100%',
+                    maxWidth: '760px',
+                    maxHeight: '90vh',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    overflow: 'hidden',
+                    padding: '18px 20px'
+                }}
+            >
                 <button className="modal-close-btn" onClick={onClose}>&times;</button>
-                <h2>{isReadOnly ? "View Purchase Invoice" : "Edit Purchase Invoice"}</h2>
-                <div className="form-group">
-                    <label>Date:</label>
-                    <input type="date" value={date} onChange={e => setDate(e.target.value)} disabled={isReadOnly} />
-                </div>
-                <div className="form-group">
-                    <label>Reference No:</label>
-                    <input type="text" value={refNo} onChange={e => setRefNo(e.target.value)} disabled={isReadOnly} />
-                </div>
-                <div className="form-group">
-                    <label>Narration:</label>
-                    <textarea value={narration} onChange={e => setNarration(e.target.value)} disabled={isReadOnly} />
+
+                <div className="txn-top-bar">
+                    <h2 style={{ margin: 0, fontSize: '1.25rem', whiteSpace: 'nowrap', color: '#2c3e50' }}>
+                        Purchase Invoice
+                        <span className="doc-badge">{isReadOnly ? 'VIEW' : 'EDIT'}</span>
+                    </h2>
+                    <div className="txn-top-bar-meta">
+                        {isReadOnly ? (
+                            <>
+                                <span className="doc-meta-item" title="Invoice date">
+                                    <FaCalendarAlt size={12} /> {date || '—'}
+                                </span>
+                                <span className="doc-meta-item" title="Reference No.">
+                                    <FaTag size={12} /> {refNo || '—'}
+                                </span>
+                            </>
+                        ) : (
+                            <>
+                                <input
+                                    type="date"
+                                    value={date}
+                                    onChange={e => setDate(e.target.value)}
+                                    title="Invoice date"
+                                />
+                                <input
+                                    type="text"
+                                    value={refNo}
+                                    onChange={e => setRefNo(e.target.value)}
+                                    placeholder="Ref No."
+                                    title="Reference No."
+                                />
+                            </>
+                        )}
+                    </div>
                 </div>
 
-                <h3>Items</h3>
-                <div className="item-list">
-                    {items.map((item, index) => (
-                        <div key={item.key} className="item-row" style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', marginBottom: '15px' }}>
-                            <div className="form-group" style={{ flex: 1 }}>
+                <div className="txn-items-head">
+                    <span>Items <span className="txn-items-count">({items.length})</span></span>
+                    <span className="txn-total-qty">Qty: <strong>{totalQuantity}</strong></span>
+                </div>
+
+                <div className="txn-item-list">
+                    {items.map((item, index) => {
+                        const product = products.find(p => p.id === item.productId);
+                        return (
+                            <div key={item.key} className="txn-item-row">
                                 {isReadOnly ? (
-                                    <input
-                                        type="text"
-                                        value={products.find(p => p.id === item.productId)?.name || "Unknown Product"}
-                                        disabled
-                                    />
+                                    <>
+                                        <span className="doc-item-name">{product ? product.name : 'Unknown Product'}</span>
+                                        <span className="doc-qty-badge">{Number(item.quantity) || 0} pcs</span>
+                                    </>
                                 ) : (
-                                    <SearchableSelect
-                                        options={products}
-                                        value={item.productId}
-                                        onChange={(val) => handleItemChange(index, 'productId', val)}
-                                        placeholder="Select Product"
-                                        storageKey="recent_product_selection"
-                                        onAddNew={onAddNewProduct}
-                                        addNewLabel="Add Product (Ctrl+C)"
-                                    />
+                                    <>
+                                        <div className="txn-item-product">
+                                            <SearchableSelect
+                                                compact
+                                                options={products}
+                                                value={item.productId}
+                                                onChange={(val) => handleItemChange(index, 'productId', val)}
+                                                placeholder="Select Product"
+                                                storageKey="recent_product_selection"
+                                                onAddNew={onAddNewProduct}
+                                                addNewLabel="Add Product (Ctrl+C)"
+                                            />
+                                        </div>
+                                        <input
+                                            type="number"
+                                            min="1"
+                                            value={item.quantity}
+                                            onChange={e => handleItemChange(index, 'quantity', e.target.value)}
+                                            title="Quantity"
+                                            className="txn-qty-input"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => handleRemoveItem(index)}
+                                            title="Remove item"
+                                            className="txn-remove-btn"
+                                        >
+                                            <FaTimes size={14} />
+                                        </button>
+                                    </>
                                 )}
                             </div>
-                            <div className="form-group">
-                                <input type="number" value={item.quantity} onChange={e => handleItemChange(index, 'quantity', e.target.value)} disabled={isReadOnly} />
-                            </div>
-                            {!isReadOnly && <button className="btn btn-danger" onClick={() => handleRemoveItem(index)}>Remove</button>}
-                        </div>
-                    ))}
+                        );
+                    })}
                 </div>
-                {!isReadOnly && <button className="btn btn-secondary" onClick={handleAddItem}>Add Item</button>}
 
                 {!isReadOnly && (
-                    <div style={{ marginTop: '20px', display: 'flex', gap: '10px' }}>
-                        <button className="btn btn-success" onClick={handleSave} disabled={loading}>{loading ? "Saving..." : "Save Changes"}</button>
+                    <div style={{ marginTop: '6px' }}>
+                        <button type="button" className="btn btn-secondary txn-add-item-btn" onClick={handleAddItem} title="Add item">
+                            <FaPlus size={11} /> Item
+                        </button>
                     </div>
                 )}
+
+                <div className="txn-bottom-bar">
+                    {isReadOnly ? (
+                        <div className="doc-narration">
+                            <span className="doc-narration-label">Narration</span>
+                            <span>{narration || '—'}</span>
+                        </div>
+                    ) : (
+                        <>
+                            <textarea
+                                value={narration}
+                                onChange={e => setNarration(e.target.value)}
+                                placeholder="Narration (optional)"
+                                rows={1}
+                                className="txn-narration"
+                            />
+                            <button
+                                className="btn btn-success txn-save-btn"
+                                onClick={handleSave}
+                                disabled={loading}
+                                title={loading ? 'Saving...' : 'Save changes'}
+                                aria-label="Save changes"
+                            >
+                                {loading ? '…' : <FaSave size={16} />}
+                            </button>
+                        </>
+                    )}
+                </div>
             </div>
         </div>
     );

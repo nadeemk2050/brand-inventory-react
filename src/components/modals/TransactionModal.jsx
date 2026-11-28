@@ -1,10 +1,11 @@
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { useData } from "../../context/DataContext";
 import { useAuth } from "../../context/AuthContext";
 import { useMessageBox } from "../../context/MessageBoxContext";
 import { collection, doc, runTransaction } from "firebase/firestore";
 import { db } from "../../firebase";
 import SearchableSelect from "../SearchableSelect";
+import { FaPlus, FaTimes, FaSave } from "react-icons/fa";
 
 export default function TransactionModal({ isOpen, onClose, type, onAddNewProduct }) {
     const { products, appId, dataScopeId, ownerId } = useData();
@@ -21,7 +22,7 @@ export default function TransactionModal({ isOpen, onClose, type, onAddNewProduc
 
     const targetScope = dataScopeId || ownerId || currentUser?.uid;
     const isPurchase = type === 'purchase';
-    const title = isPurchase ? "Purchase Invoice" : "Sales Voucher";
+    const title = isPurchase ? "Purchase" : "Sale";
     const refLabel = isPurchase ? "Reference No.:" : "Buyer Name:";
     const collectionName = isPurchase ? "purchaseInvoices" : "salesVouchers";
 
@@ -148,42 +149,59 @@ export default function TransactionModal({ isOpen, onClose, type, onAddNewProduc
 
     return (
         <div className="modal-overlay" onClick={onClose}>
-            <div className="modal-content" onClick={e => e.stopPropagation()}>
+            <div
+                className={`modal-content ${isPurchase ? 'txn-theme-purchase' : 'txn-theme-sales'}`}
+                onClick={e => e.stopPropagation()}
+                style={{
+                    width: '100%',
+                    maxWidth: '620px',
+                    maxHeight: '90vh',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    overflow: 'hidden',
+                    padding: '18px 20px'
+                }}
+            >
                 <button className="modal-close-btn" onClick={onClose}>&times;</button>
-                <h2>{title}</h2>
-                <form onSubmit={handleSubmit}>
-                    <div className="form-group">
-                        <label>Date:</label>
-                        <input type="date" value={date} onChange={e => setDate(e.target.value)} required />
-                    </div>
-                    <div className="form-group">
-                        <label>{refLabel}</label>
-                        <input
-                            type="text"
-                            value={refOrBuyer}
-                            onChange={e => setRefOrBuyer(e.target.value)}
-                            placeholder={`Enter ${isPurchase ? "reference number" : "buyer name"}`}
-                            required
-                        />
-                    </div>
-                    <div className="form-group">
-                        <label>Narration:</label>
-                        <textarea
-                            value={narration}
-                            onChange={e => setNarration(e.target.value)}
-                            placeholder="Enter narration"
-                        />
+                <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+                    {/* Top bar: title + date + ref */}
+                    <div className="txn-top-bar">
+                        <h2 style={{ margin: 0, fontSize: '1.25rem', whiteSpace: 'nowrap', color: '#2c3e50' }}>{title}</h2>
+                        <div className="txn-top-bar-meta">
+                            <input
+                                type="date"
+                                value={date}
+                                onChange={e => setDate(e.target.value)}
+                                title="Date"
+                                required
+                                style={{ padding: '6px 8px', border: '1px solid #d1d5db', borderRadius: '6px', fontSize: '0.85rem' }}
+                            />
+                            <input
+                                type="text"
+                                value={refOrBuyer}
+                                onChange={e => setRefOrBuyer(e.target.value)}
+                                placeholder={isPurchase ? "Ref No." : "Buyer name"}
+                                title={refLabel}
+                                required
+                                style={{ width: '140px', padding: '6px 8px', border: '1px solid #d1d5db', borderRadius: '6px', fontSize: '0.85rem' }}
+                            />
+                        </div>
                     </div>
 
-                    <h3>Items</h3>
-                    <div className="item-list">
+                    {/* Items */}
+                    <div className="txn-items-head">
+                        <span>Items <span className="txn-items-count">({items.length})</span></span>
+                        <span className="txn-total-qty">Qty: <strong>{totalQuantity}</strong></span>
+                    </div>
+
+                    <div className="txn-item-list">
                         {items.map((item, index) => {
                             const product = products.find(p => p.id === item.productId);
                             return (
-                                <div key={item.key} className="item-row" style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', marginBottom: '15px' }}>
-                                    <div className="form-group" style={{ flex: 1 }}>
-                                        <label>Product:</label>
+                                <div key={item.key} className="txn-item-row">
+                                    <div className="txn-item-product">
                                         <SearchableSelect
+                                            compact
                                             options={products}
                                             value={item.productId}
                                             onChange={(val) => handleItemChange(index, 'productId', val)}
@@ -192,36 +210,68 @@ export default function TransactionModal({ isOpen, onClose, type, onAddNewProduc
                                             onAddNew={onAddNewProduct}
                                             addNewLabel="Add Product (Ctrl+C)"
                                         />
-                                        <span style={{ fontSize: '0.8em', color: '#666', marginTop: '4px', display: 'block' }}>
-                                            Stock: {product ? product.stock : 'N/A'}
+                                    </div>
+                                    {product && (
+                                        <span
+                                            className="txn-item-stock"
+                                            title="Available stock"
+                                            style={{ color: product.stock > 0 ? '#10b981' : '#ef4444' }}
+                                        >
+                                            {product.stock} in stock
                                         </span>
-                                    </div>
-                                    <div className="form-group" style={{ width: '100px' }}>
-                                        <label>Quantity:</label>
-                                        <input
-                                            type="number"
-                                            min="1"
-                                            value={item.quantity}
-                                            onChange={e => handleItemChange(index, 'quantity', e.target.value)}
-                                            style={{ width: '100%', padding: '8px' }}
-                                            required
-                                        />
-                                    </div>
-                                    <button type="button" className="btn btn-danger" onClick={() => handleRemoveItem(index)} style={{ height: '38px' }}>X</button>
+                                    )}
+                                    <input
+                                        type="number"
+                                        min="1"
+                                        value={item.quantity}
+                                        onChange={e => handleItemChange(index, 'quantity', e.target.value)}
+                                        title="Quantity"
+                                        required
+                                        className="txn-qty-input"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => handleRemoveItem(index)}
+                                        title="Remove item"
+                                        className="txn-remove-btn"
+                                    >
+                                        <FaTimes size={14} />
+                                    </button>
                                 </div>
                             );
                         })}
                     </div>
-                    <div className="add-item-btn-container">
-                        <button type="button" className="btn btn-secondary" onClick={handleAddItem}>Add Item</button>
-                    </div>
-                    <div style={{ textAlign: 'right', marginTop: '10px', fontWeight: 'bold' }}>
-                        Total Items: {totalQuantity}
+
+                    <div style={{ marginTop: '6px' }}>
+                        <button
+                            type="button"
+                            className="btn btn-secondary txn-add-item-btn"
+                            onClick={handleAddItem}
+                            title="Add item"
+                        >
+                            <FaPlus size={11} /> Item
+                        </button>
                     </div>
 
-                    <button type="submit" className="btn btn-success" disabled={loading} style={{ marginTop: '20px', width: '100%' }}>
-                        {loading ? "Saving..." : `Save ${title}`}
-                    </button>
+                    {/* Bottom bar: narration + save */}
+                    <div className="txn-bottom-bar">
+                        <textarea
+                            value={narration}
+                            onChange={e => setNarration(e.target.value)}
+                            placeholder="Narration (optional)"
+                            rows={1}
+                            className="txn-narration"
+                        />
+                        <button
+                            type="submit"
+                            className="btn btn-success txn-save-btn"
+                            disabled={loading}
+                            title={loading ? 'Saving...' : 'Save'}
+                            aria-label={loading ? 'Saving' : 'Save'}
+                        >
+                            {loading ? '…' : <FaSave size={16} />}
+                        </button>
+                    </div>
                 </form>
             </div>
         </div>
