@@ -4,7 +4,9 @@ import { useMessageBox } from "../../context/MessageBoxContext";
 import jsPDF from "jspdf";
 import "jspdf-autotable";
 import * as XLSX from "xlsx";
+import { FaWhatsapp } from "react-icons/fa";
 import SearchableSelect from "../SearchableSelect";
+import { sharePdfToWhatsApp, WHATSAPP_FALLBACK_NOTICE } from "../../utils/sharePdf";
 
 export default function ProductLedgerModal({ isOpen, onClose, initialProductId, onViewTransaction }) {
     const { products, purchaseInvoices, salesVouchers } = useData();
@@ -94,9 +96,7 @@ export default function ProductLedgerModal({ isOpen, onClose, initialProductId, 
 
     const product = products.find(p => p.id === selectedProductId);
 
-    function handleDownloadPDF() {
-        if (!product || ledgerEntries.length === 0) return showMessageBox("No Data", "No ledger data to download.");
-
+    function buildLedgerPdf() {
         const doc = new jsPDF('landscape');
         doc.setFontSize(18);
         doc.text(`Product Ledger: ${product.name}`, 14, 22);
@@ -118,7 +118,24 @@ export default function ProductLedgerModal({ isOpen, onClose, initialProductId, 
             head: [["Date", "Type", "Pur Qty", "Sale Qty", "Ref No.", "Party", "Narration", "Balance"]],
             body: body,
         });
-        doc.save(`ledger_${product.name}.pdf`);
+
+        return doc;
+    }
+
+    function handleDownloadPDF() {
+        if (!product || ledgerEntries.length === 0) return showMessageBox("No Data", "No ledger data to download.");
+        buildLedgerPdf().save(`ledger_${product.name}.pdf`);
+    }
+
+    async function handleSharePDF() {
+        if (!product || ledgerEntries.length === 0) return showMessageBox("No Data", "No ledger data to share.");
+
+        const result = await sharePdfToWhatsApp(buildLedgerPdf(), `ledger_${product.name}.pdf`, {
+            title: `Product Ledger: ${product.name}`,
+            text: `Product Ledger - ${product.name}\nCurrent stock: ${product.stock}\nPurchased: ${summaryStats.totalPurchased} | Sold: ${summaryStats.totalSold}`,
+        });
+
+        if (result === 'fallback') showMessageBox("Share PDF", WHATSAPP_FALLBACK_NOTICE);
     }
 
     function handleDownloadExcel() {
@@ -231,6 +248,9 @@ export default function ProductLedgerModal({ isOpen, onClose, initialProductId, 
 
                 <div style={{ textAlign: 'center', marginTop: '20px' }}>
                     <button className="btn btn-secondary" onClick={handleDownloadPDF} disabled={!selectedProductId}>Download PDF</button>
+                    <button className="btn btn-success" onClick={handleSharePDF} disabled={!selectedProductId} style={{ margin: '0 8px' }}>
+                        <FaWhatsapp /> Share to WhatsApp
+                    </button>
                     <button className="btn btn-secondary" onClick={handleDownloadExcel} disabled={!selectedProductId}>Download Excel</button>
                 </div>
             </div>

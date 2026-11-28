@@ -25,6 +25,7 @@ import { useData } from "./context/DataContext";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import * as XLSX from "xlsx";
+import { sharePdfToWhatsApp, WHATSAPP_FALLBACK_NOTICE } from "./utils/sharePdf";
 
 export default function App() {
   const { currentUser } = useAuth();
@@ -60,7 +61,20 @@ export default function App() {
     ).sort((a, b) => b.stock - a.stock);
   }, [products, searchTerm]);
 
-  const totalStock = products ? products.reduce((sum, p) => sum + p.stock, 0) : 0;
+  // Total of the products currently shown, so a search reports the filtered sum
+  const filteredTotalStock = useMemo(
+    () => filteredProducts.reduce((sum, p) => sum + (Number(p.stock) || 0), 0),
+    [filteredProducts]
+  );
+
+  const isFiltered = searchTerm.trim().length > 0;
+
+  // Item types currently shown, ignoring products with no stock
+  const filteredVarieties = useMemo(
+    () => filteredProducts.filter(p => (Number(p.stock) || 0) > 0).length,
+    [filteredProducts]
+  );
+  const zeroStockCount = filteredProducts.length - filteredVarieties;
 
   function handleOpenModal(modalName) {
     if (modalName !== 'auth' && !currentUser) {
@@ -90,20 +104,34 @@ export default function App() {
     setIsPasswordModalOpen(true);
   }
 
-  function handleDownloadPDF() {
+  function buildInventoryPdf() {
     const doc = new jsPDF();
     doc.setFontSize(18);
     doc.text("Current Stock Inventory Report", 14, 22);
     doc.setFontSize(12);
-    doc.text(`Total Stock Quantity: ${totalStock}`, 14, 30);
+    doc.text(`Total Stock Quantity: ${filteredTotalStock}`, 14, 30);
+    doc.text(`Item Types (zero stock excluded): ${filteredVarieties}`, 14, 36);
 
     autoTable(doc, {
-      startY: 38,
+      startY: 44,
       head: [["Name", "Stock"]],
       body: filteredProducts.map(p => [p.name, p.stock]),
     });
 
-    doc.save("inventory_report.pdf");
+    return doc;
+  }
+
+  function handleDownloadPDF() {
+    buildInventoryPdf().save("inventory_report.pdf");
+  }
+
+  async function handleSharePDF() {
+    const scope = isFiltered ? ` (search: ${searchTerm.trim()})` : "";
+    const result = await sharePdfToWhatsApp(buildInventoryPdf(), "inventory_report.pdf", {
+      title: "Inventory Report",
+      text: `NADSTOCK inventory report${scope}\nItem types: ${filteredVarieties}\nTotal stock: ${filteredTotalStock}`,
+    });
+    if (result === "fallback") showMessageBox("Share PDF", WHATSAPP_FALLBACK_NOTICE);
   }
 
   function handleDownloadExcel() {
@@ -137,6 +165,7 @@ export default function App() {
         onSearchChange={(e) => setSearchTerm(e.target.value)}
         onDownloadPDF={handleDownloadPDF}
         onDownloadExcel={handleDownloadExcel}
+        onSharePDF={handleSharePDF}
 
         // Invoices Props
         isInvoiceSearchOpen={isInvoiceSearchOpen}
@@ -237,7 +266,10 @@ export default function App() {
             <InventoryView
               isActive={true}
               data={filteredProducts}
-              totalStock={totalStock}
+              totalStock={filteredTotalStock}
+              isFiltered={isFiltered}
+              itemTypeCount={filteredVarieties}
+              zeroStockCount={zeroStockCount}
               onRowClick={(productId) => {
                 setLedgerProductId(productId);
                 handleOpenModal('ledger');

@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { useData } from "../../context/DataContext";
 import { FaArrowLeft, FaArrowRight, FaAngleDoubleLeft, FaAngleDoubleRight } from 'react-icons/fa';
 
-export default function InventoryView({ isActive, data, totalStock, onRowClick }) {
+export default function InventoryView({ isActive, data, totalStock, isFiltered = false, itemTypeCount = 0, zeroStockCount = 0, onRowClick }) {
     const { loading } = useData();
 
     const [currentPage, setCurrentPage] = useState(1);
@@ -36,7 +36,13 @@ export default function InventoryView({ isActive, data, totalStock, onRowClick }
     return (
         <div className="section active" style={{ display: 'block' }}>
             <div id="total-stock-balance">
-                <span>Total Stock : {totalStock}</span>
+                <span>Total Stock : {totalStock}{isFiltered ? ' (filtered)' : ''}</span>
+                <span
+                    title={zeroStockCount > 0 ? `${zeroStockCount} product(s) with zero stock are not counted` : undefined}
+                    style={{ fontSize: '0.62em', fontWeight: 600, color: '#1f7a33', whiteSpace: 'nowrap' }}
+                >
+                    Item Types : {itemTypeCount}{isFiltered ? ' (filtered)' : ''}
+                </span>
             </div>
 
             <div className="table-responsive">

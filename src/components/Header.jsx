@@ -3,7 +3,7 @@ import { useAuth } from "../context/AuthContext";
 import { useMessageBox } from "../context/MessageBoxContext";
 import { useData } from "../context/DataContext";
 import { FiMenu, FiHome, FiLogOut, FiLogIn, FiDownload, FiSearch, FiX } from "react-icons/fi";
-import { FaBoxOpen, FaBook, FaFileInvoice, FaDatabase, FaChartBar, FaFilePdf, FaFileExcel, FaArrowLeft, FaSortAmountDown, FaUsers, FaHistory, FaUserCircle } from "react-icons/fa";
+import { FaBoxOpen, FaBook, FaFileInvoice, FaDatabase, FaChartBar, FaFilePdf, FaFileExcel, FaArrowLeft, FaSortAmountDown, FaUsers, FaHistory, FaUserCircle, FaWhatsapp } from "react-icons/fa";
 
 export default function Header({
     activeView,
@@ -28,6 +28,7 @@ export default function Header({
     onSearchChange,
     onDownloadPDF,
     onDownloadExcel,
+    onSharePDF,
 
     // Invoices Props
     isInvoiceSearchOpen,
@@ -434,6 +435,10 @@ export default function Header({
 
                         <button className="btn-icon" onClick={onDownloadPDF} title="Download PDF">
                             <FaFilePdf size={20} color="#e53e3e" />
+                        </button>
+
+                        <button className="btn-icon" onClick={onSharePDF} title="Share PDF to WhatsApp">
+                            <FaWhatsapp size={20} color="#25D366" />
                         </button>
 
                         <button className="btn-icon" onClick={onDownloadExcel} title="Download Excel">

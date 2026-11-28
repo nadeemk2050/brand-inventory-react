@@ -6,9 +6,10 @@ import { collection, addDoc, doc, updateDoc } from "firebase/firestore";
 import { db } from "../../firebase";
 import SearchableSelect from "../SearchableSelect";
 import StatusDetailModal from "./StatusDetailModal";
-import { FaFileInvoice, FaArrowLeft, FaDownload, FaSave } from "react-icons/fa";
+import { FaFileInvoice, FaArrowLeft, FaDownload, FaSave, FaWhatsapp } from "react-icons/fa";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { sharePdfToWhatsApp, WHATSAPP_FALLBACK_NOTICE } from "../../utils/sharePdf";
 
 export default function SalesOrderModal({ isOpen, onClose, order }) {
     const { products, salesVouchers, appId, ownerId } = useData();
@@ -282,6 +283,7 @@ export default function SalesOrderModal({ isOpen, onClose, order }) {
                             notes={notes}
                             onDownloadOnly={() => generatePDF(false)}
                             onSaveAndDownload={() => generatePDF(true)}
+                            onShareWhatsApp={() => shareInvoicePDF()}
                         />
                     ) : (
                         <form onSubmit={handleSubmit} style={{ fontFamily: 'serif' }}>
@@ -461,7 +463,7 @@ export default function SalesOrderModal({ isOpen, onClose, order }) {
         }
     }
 
-    function downloadPDF() {
+    function buildInvoicePdf() {
         const doc = new jsPDF();
 
         // Add Luxury Leather Border (Simulated with Deep Red/Brown)
@@ -568,10 +570,22 @@ export default function SalesOrderModal({ isOpen, onClose, order }) {
         doc.setTextColor(150, 150, 150);
         doc.text('"For the one who makes the mirror smile"', 14, 280);
 
-        doc.save(`RoyalInvoice_${customer.name || "Draft"}.pdf`);
+        return doc;
     }
 
-    function InvoiceReview({ customer, dates, items, totalAmount, payment, notes, onDownloadOnly, onSaveAndDownload }) {
+    function downloadPDF() {
+        buildInvoicePdf().save(`RoyalInvoice_${customer.name || "Draft"}.pdf`);
+    }
+
+    async function shareInvoicePDF() {
+        const result = await sharePdfToWhatsApp(buildInvoicePdf(), `RoyalInvoice_${customer.name || "Draft"}.pdf`, {
+            title: `Invoice - ${customer.name || "Customer"}`,
+            text: `Invoice for ${customer.name || "Customer"}\nTotal: ${Number(totalAmount || 0).toFixed(2)}`,
+        });
+        if (result === 'fallback') showMessageBox("Share PDF", WHATSAPP_FALLBACK_NOTICE);
+    }
+
+    function InvoiceReview({ customer, dates, items, totalAmount, payment, notes, onDownloadOnly, onSaveAndDownload, onShareWhatsApp }) {
         return (
             <div style={{ background: '#121212', borderRadius: '15px', padding: '40px', display: 'flex', justifyContent: 'center', perspective: '1000px', width: '100%' }}>
                 <div style={{
@@ -668,6 +682,7 @@ export default function SalesOrderModal({ isOpen, onClose, order }) {
 
                 <div style={{ position: 'fixed', bottom: '40px', right: '40px', display: 'flex', gap: '20px', zIndex: 100 }}>
                     <button onClick={onDownloadOnly} className="btn btn-secondary" style={{ padding: '15px 30px', borderRadius: '50px' }}><FaDownload /> Only Download</button>
+                    <button onClick={onShareWhatsApp} className="btn btn-success" style={{ padding: '15px 30px', borderRadius: '50px' }}><FaWhatsapp /> Share on WhatsApp</button>
                     <button onClick={onSaveAndDownload} className="btn btn-primary" style={{ padding: '15px 30px', borderRadius: '50px', background: 'linear-gradient(to right, #d4af37, #8b5e3c)', border: 'none' }}><FaSave /> Save & Download</button>
                 </div>
             </div>
